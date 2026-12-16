@@ -7,6 +7,8 @@ namespace MyLittleRPG.Api.Services;
 public static class Monde
 {
     public const int Max = 49;
+    const int MaxMonstres = 300;
+    static readonly SemaphoreSlim verrouRepeuplement = new(1);
 
     public static bool DansLeMonde(int x, int y) => x is >= 0 and <= Max && y is >= 0 and <= Max;
 
@@ -18,6 +20,7 @@ public static class Monde
         int yMin = Math.Max(0, cy - rayon), yMax = Math.Min(Max, cy + rayon);
 
         var tuiles = await context.Tuiles
+            .Include(t => t.Monstre!.Monstre)
             .Where(t => t.PositionX >= xMin && t.PositionX <= xMax && t.PositionY >= yMin && t.PositionY <= yMax)
             .ToListAsync();
 
@@ -33,19 +36,71 @@ public static class Monde
         return tuiles;
     }
 
-    // Position de départ : une tuile traversable au hasard.
+    // Au démarrage : toute la carte doit exister pour placer les monstres et trouver les villes.
+    public static async Task Initialiser(ApplicationDbContext context)
+    {
+        await Zone(context, 0, 0, Max);
+        await context.SaveChangesAsync();
+        await Repeupler(context);
+    }
+
+    // Remet la carte à 300 monstres dès qu'au moins 10 ont été vaincus.
+    public static async Task Repeupler(ApplicationDbContext context)
+    {
+        // Limite : verrou valable pour une seule instance de l'API, à revoir si on en déploie plusieurs.
+        await verrouRepeuplement.WaitAsync();
+        try
+        {
+            int nombre = await context.InstancesMonstres.CountAsync();
+            if (nombre > MaxMonstres - 10) return;
+
+            var monstres = await context.Pokemons.ToListAsync();
+            if (monstres.Count == 0) return; // POST /api/pokemon/import n'a pas encore été fait
+
+            var villes = await Villes(context);
+            var libres = await context.Tuiles
+                .Where(t => t.PositionX >= 0 && t.PositionX <= Max && t.PositionY >= 0 && t.PositionY <= Max
+                    && t.Traversable && t.Type != TypeTuile.VILLE && t.Monstre == null
+                    && !context.Personnages.Any(p => p.PositionX == t.PositionX && p.PositionY == t.PositionY))
+                .Select(t => new { t.PositionX, t.PositionY })
+                .ToListAsync();
+
+            foreach (var t in libres.OrderBy(_ => Random.Shared.Next()).Take(MaxMonstres - nombre))
+            {
+                var monstre = monstres[Random.Shared.Next(monstres.Count)];
+                int niveau = villes.Min(v => Distance(v, (t.PositionX, t.PositionY)));
+                context.InstancesMonstres.Add(new InstanceMonstre
+                {
+                    PositionX = t.PositionX,
+                    PositionY = t.PositionY,
+                    Monstre = monstre,
+                    Niveau = niveau,
+                    PointsVieMax = monstre.HpBase + niveau,
+                    PointsVieActuels = monstre.HpBase + niveau,
+                });
+            }
+            await context.SaveChangesAsync();
+        }
+        finally { verrouRepeuplement.Release(); }
+    }
+
+    static int Distance((int x, int y) a, (int x, int y) b) => Math.Abs(a.x - b.x) + Math.Abs(a.y - b.y);
+
+    static async Task<List<(int x, int y)>> Villes(ApplicationDbContext context) =>
+        (await context.Tuiles
+            .Where(t => t.Type == TypeTuile.VILLE
+                && t.PositionX >= 0 && t.PositionX <= Max && t.PositionY >= 0 && t.PositionY <= Max)
+            .Select(t => new { t.PositionX, t.PositionY })
+            .ToListAsync())
+        .ConvertAll(t => (t.PositionX, t.PositionY));
+
+    public static async Task<(int x, int y)> VilleProche(ApplicationDbContext context, int x, int y) =>
+        (await Villes(context)).MinBy(v => Distance(v, (x, y)));
+
+    // Position de départ : une ville au hasard, donc jamais sur un monstre.
     public static async Task<(int x, int y)> PointDeDepart(ApplicationDbContext context)
     {
-        while (true)
-        {
-            int x = Random.Shared.Next(Max + 1), y = Random.Shared.Next(Max + 1);
-            var tuile = await context.Tuiles.FindAsync(x, y);
-            if (tuile == null)
-            {
-                tuile = MapGenerator.TuileGenerator(x, y);
-                context.Tuiles.Add(tuile);
-            }
-            if (tuile.Traversable) return (x, y);
-        }
+        var villes = await Villes(context);
+        return villes[Random.Shared.Next(villes.Count)];
     }
 }

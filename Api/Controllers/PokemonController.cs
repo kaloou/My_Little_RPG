@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyLittleRPG.Api.Data;
 using MyLittleRPG.Api.Models;
+using MyLittleRPG.Api.Services;
 
 namespace MyLittleRPG.Api.Controllers
 {
@@ -103,6 +104,8 @@ namespace MyLittleRPG.Api.Controllers
 
             await _context.Pokemons.AddRangeAsync(pokemons);
             await _context.SaveChangesAsync();
+
+            await Monde.Repeupler(_context);
 
             return Ok($"{pokemons.Count} pokémons importés.");
         }

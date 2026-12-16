@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MyLittleRPG.Api.Data;
+using MyLittleRPG.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+    await Monde.Initialiser(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

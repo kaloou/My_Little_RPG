@@ -2,13 +2,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyLittleRPG.Api.Data;
+using MyLittleRPG.Api.Dtos;
 using MyLittleRPG.Api.Models;
 using MyLittleRPG.Api.Services;
 
 namespace MyLittleRPG.Api.Controllers;
-
-public record InscriptionDto(string Email, string MotDePasse, string Pseudo);
-public record ConnexionDto(string Email, string MotDePasse);
 
 [ApiController]
 [Route("api/auth")]
@@ -29,11 +27,11 @@ public class AuthController(ApplicationDbContext context) : ControllerBase
         utilisateur.MotDePasse = hasher.HashPassword(utilisateur, dto.MotDePasse);
 
         var (x, y) = await Monde.PointDeDepart(context);
-        utilisateur.Personnage = new Personnage { Nom = utilisateur.Pseudo, PositionX = x, PositionY = y };
+        utilisateur.Personnage = new Personnage { Nom = utilisateur.Pseudo, PositionX = x, PositionY = y, DomicileX = x, DomicileY = y };
         context.Utilisateurs.Add(utilisateur);
         await context.SaveChangesAsync();
 
-        return Ok(new { jeton = Sessions.Creer(utilisateur.UtilisateurId), utilisateur, personnage = utilisateur.Personnage });
+        return Ok(SessionDto.De(Sessions.Creer(utilisateur.UtilisateurId), utilisateur));
     }
 
     [HttpPost("login")]
@@ -44,7 +42,7 @@ public class AuthController(ApplicationDbContext context) : ControllerBase
         if (utilisateur == null || hasher.VerifyHashedPassword(utilisateur, utilisateur.MotDePasse, dto.MotDePasse) == PasswordVerificationResult.Failed)
             return Unauthorized("Courriel ou mot de passe invalide.");
 
-        return Ok(new { jeton = Sessions.Creer(utilisateur.UtilisateurId), utilisateur, personnage = utilisateur.Personnage });
+        return Ok(SessionDto.De(Sessions.Creer(utilisateur.UtilisateurId), utilisateur));
     }
 
     [HttpPost("logout")]

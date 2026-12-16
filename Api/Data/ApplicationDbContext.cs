@@ -17,5 +17,15 @@ namespace MyLittleRPG.Api.Data
         public DbSet<Utilisateur> Utilisateurs { get; set; }
 
         public DbSet<Personnage> Personnages { get; set; }
+
+        public DbSet<InstanceMonstre> InstancesMonstres { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Tuile>()
+                .HasOne(t => t.Monstre)
+                .WithOne()
+                .HasForeignKey<InstanceMonstre>(m => new { m.PositionX, m.PositionY });
+        }
     }
 }

@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Api/MyLittleRPG.Api.csproj" />
+  <Project Path="Api.Tests/MyLittleRPG.Api.Tests.csproj" />
 </Solution>

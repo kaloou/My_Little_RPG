@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace MyLittleRPG.Api.Services;
 
-// ponytail: jetons opaques en mémoire (perdus au redémarrage de l'API), à remplacer par JWT + refresh token à l'étape suivante.
+// Limite : jetons opaques en mémoire (perdus au redémarrage de l'API), à remplacer par JWT + refresh token à l'étape suivante.
 public static class Sessions
 {
     static readonly ConcurrentDictionary<string, int> jetons = new();

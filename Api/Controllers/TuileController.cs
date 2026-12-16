@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using MyLittleRPG.Api.Data;
-using MyLittleRPG.Api.Models;
+using MyLittleRPG.Api.Dtos;
 using MyLittleRPG.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,75 +16,52 @@ namespace MyLittleRPG.Api.Controllers
         {
             _context = context;
         }
-        
+
         [HttpGet("{x}/{y}")]
-        public async Task<ActionResult<Tuile>> GetOrGenerate(int x, int y)
+        public async Task<ActionResult<TuileDto>> GetOrGenerate(int x, int y)
         {
-            
-            if (x < 0 || x > 49 || y < 0 || y > 49) 
-                return BadRequest("Coordonnées hors des limites du monde (0-49).");
+            if (await Refus(x, y, 0) is { } refus) return refus;
 
-            // Exploration : seulement pour un joueur connecté, dans son rayon de vision (5x5).
-            var userId = Sessions.UtilisateurId(Request);
-            if (userId == null) return Unauthorized("Connexion requise pour explorer.");
-            var perso = await _context.Personnages.FirstAsync(p => p.UtilisateurId == userId);
-            if (Math.Abs(x - perso.PositionX) > 2 || Math.Abs(y - perso.PositionY) > 2)
-                return BadRequest("Tuile hors du rayon de vision (5x5).");
-
-
-            var tuile = await _context.Tuiles.FindAsync(x, y);
-
-
-
-            if (tuile == null)
-            {
-                tuile = MapGenerator.TuileGenerator(x, y);
-                _context.Tuiles.Add(tuile);
-                await _context.SaveChangesAsync();
-            }
-            
-            return tuile;
+            var tuiles = await Monde.Zone(_context, x, y, 0);
+            await _context.SaveChangesAsync();
+            return TuileDto.De(tuiles[0]);
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<Tuile>>> GetZone([FromQuery] int centreX, [FromQuery] int centreY, [FromQuery] int rayon)
+        public async Task<ActionResult<List<TuileDto>>> GetZone([FromQuery] int centreX, [FromQuery] int centreY, [FromQuery] int rayon)
         {
-            var tuiles = new List<Tuile>();
+            if (await Refus(centreX, centreY, rayon) is { } refus) return refus;
 
-            int xMin = Math.Max(0, centreX - rayon);
-            int xMax = Math.Min(49, centreX + rayon);
-            int yMin = Math.Max(0, centreY - rayon);
-            int yMax = Math.Min(49, centreY + rayon);
-
-            for (int x = centreX - rayon; x <= centreX + rayon; x++)
-            {
-                for (int y = centreY - rayon; y <= centreY + rayon; y++)
-                {
-                    var tuile = await _context.Tuiles.FindAsync(x, y);
-                    if (tuile == null)
-                    {
-                        tuile = MapGenerator.TuileGenerator(x, y);
-                        _context.Tuiles.Add(tuile);
-                    }
-                    tuiles.Add(tuile);
-                }
-            }
-
+            var tuiles = await Monde.Zone(_context, centreX, centreY, rayon);
             await _context.SaveChangesAsync();
-            return tuiles;
+            return tuiles.ConvertAll(TuileDto.De);
         }
 
         [HttpGet("populaires")]
-        public async Task<ActionResult<List<Tuile>>> GetMostPopular()
+        public async Task<ActionResult<List<TuileDto>>> GetMostPopular()
         {
             var tuiles = await _context.Tuiles
+                .Include(t => t.Monstre!.Monstre)
                 .OrderByDescending(t => t.NbVisites)
                 .Take(5)
                 .ToListAsync();
 
-            return Ok(tuiles);
+            return tuiles.ConvertAll(TuileDto.De);
         }
-        
+
+        // Exploration : seulement pour un joueur connecté, dans son rayon de vision (5x5).
+        private async Task<ActionResult?> Refus(int x, int y, int rayon)
+        {
+            if (!Monde.DansLeMonde(x, y))
+                return BadRequest("Coordonnées hors des limites du monde (0-49).");
+
+            var userId = Sessions.UtilisateurId(Request);
+            if (userId == null) return Unauthorized("Connexion requise pour explorer.");
+            var perso = await _context.Personnages.FirstAsync(p => p.UtilisateurId == userId);
+            if (rayon is < 0 or > 2 || Math.Abs(x - perso.PositionX) + rayon > 2 || Math.Abs(y - perso.PositionY) + rayon > 2)
+                return BadRequest("Hors du rayon de vision (5x5).");
+
+            return null;
+        }
     }
-    
 }

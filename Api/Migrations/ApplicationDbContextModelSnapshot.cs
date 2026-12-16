@@ -22,6 +22,34 @@ namespace MyLittleRPG.Api.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("MyLittleRPG.Api.Models.InstanceMonstre", b =>
+                {
+                    b.Property<int>("PositionX")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PositionY")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MonstreId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Niveau")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PointsVieActuels")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("PointsVieMax")
+                        .HasColumnType("int");
+
+                    b.HasKey("PositionX", "PositionY");
+
+                    b.HasIndex("MonstreId");
+
+                    b.ToTable("InstancesMonstres");
+                });
+
             modelBuilder.Entity("MyLittleRPG.Api.Models.Personnage", b =>
                 {
                     b.Property<int>("PersonnageId")
@@ -34,6 +62,12 @@ namespace MyLittleRPG.Api.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("Defense")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DomicileX")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DomicileY")
                         .HasColumnType("int");
 
                     b.Property<int>("Experience")
@@ -169,6 +203,23 @@ namespace MyLittleRPG.Api.Migrations
                     b.ToTable("Utilisateurs");
                 });
 
+            modelBuilder.Entity("MyLittleRPG.Api.Models.InstanceMonstre", b =>
+                {
+                    b.HasOne("MyLittleRPG.Api.Models.Pokemon", "Monstre")
+                        .WithMany()
+                        .HasForeignKey("MonstreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MyLittleRPG.Api.Models.Tuile", null)
+                        .WithOne("Monstre")
+                        .HasForeignKey("MyLittleRPG.Api.Models.InstanceMonstre", "PositionX", "PositionY")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Monstre");
+                });
+
             modelBuilder.Entity("MyLittleRPG.Api.Models.Personnage", b =>
                 {
                     b.HasOne("MyLittleRPG.Api.Models.Utilisateur", "Utilisateur")
@@ -178,6 +229,11 @@ namespace MyLittleRPG.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Utilisateur");
+                });
+
+            modelBuilder.Entity("MyLittleRPG.Api.Models.Tuile", b =>
+                {
+                    b.Navigation("Monstre");
                 });
 
             modelBuilder.Entity("MyLittleRPG.Api.Models.Utilisateur", b =>

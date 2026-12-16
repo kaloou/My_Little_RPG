@@ -17,6 +17,8 @@ public class Tuile
 
     public int NbVisites { get; set; }
 
+    public InstanceMonstre? Monstre { get; set; }
+
     public Tuile(int x, int y, TypeTuile type)
     {
         PositionX = x;
