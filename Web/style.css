@@ -1,3 +1,30 @@
+:root {
+    color-scheme: light;
+    --fond: #f0f2f5;
+    --panneau: white;
+    --texte: #1c2230;
+    --discret: #666;
+    --entete: #2c3e6b;
+    --case: #ddd;
+    --hors: #333;
+    --erreur: #c0392b;
+    --succes: #1e7e45;
+    --selection: #f1c40f;
+}
+
+:root[data-theme="sombre"] {
+    color-scheme: dark;
+    --fond: #12172a;
+    --panneau: #1d2540;
+    --texte: #e6e9f2;
+    --discret: #a3abc2;
+    --entete: #2c3e6b;
+    --case: #39425f;
+    --hors: #080b15;
+    --erreur: #ff8a7a;
+    --succes: #6fd99a;
+}
+
 * {
     box-sizing: border-box;
 }
@@ -5,11 +32,12 @@
 body {
     margin: 0;
     font-family: system-ui, sans-serif;
-    background: #f0f2f5;
+    background: var(--fond);
+    color: var(--texte);
 }
 
 header {
-    background: #2c3e6b;
+    background: var(--entete);
     color: white;
     padding: 1rem 2rem;
 }
@@ -25,12 +53,12 @@ header h1 {
 }
 
 aside {
-    width: 220px;
+    width: 270px;
     flex-shrink: 0;
 }
 
 aside section {
-    background: white;
+    background: var(--panneau);
     border-radius: 8px;
     padding: 0.75rem 1rem;
     margin-bottom: 1rem;
@@ -44,7 +72,7 @@ aside h2 {
 
 main {
     flex: 1;
-    background: white;
+    background: var(--panneau);
     border-radius: 8px;
     padding: 1rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -60,7 +88,7 @@ main {
 
 .tuile {
     aspect-ratio: 1;
-    background: #ddd;
+    background: var(--case);
     border-radius: 4px;
     display: flex;
     align-items: center;
@@ -86,10 +114,10 @@ main {
 }
 
 header { position: relative; }
-#deconnexion { position: absolute; top: 1rem; right: 2rem; }
+#actions { position: absolute; top: 1rem; right: 2rem; }
 
 #auth form {
-    background: white;
+    background: var(--panneau);
     border-radius: 8px;
     padding: 1rem;
     display: flex;
@@ -101,12 +129,12 @@ header { position: relative; }
 #auth h2 { margin: 0 0 0.5rem; }
 #auth { flex-wrap: wrap; align-items: flex-start; }
 
-.erreur { color: #c0392b; }
-.aide { font-size: 0.8rem; color: #666; }
+.erreur { color: var(--erreur); }
+.aide { font-size: 0.8rem; color: var(--discret); }
 
-dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.75rem; margin: 0.5rem 0 0; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.75rem; margin: 0.5rem 0 0; }
 dt { font-weight: 600; }
-dd { margin: 0; }
+dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
 #fleches {
     display: grid;
@@ -120,7 +148,7 @@ dd { margin: 0; }
 #fleches [data-dx="1"] { grid-area: d; }
 #fleches [data-dy="1"] { grid-area: b; }
 
-.tuile.hors { background: #333; }
+.tuile.hors { background: var(--hors); }
 .tuile img { cursor: pointer; }
 .tuile.joueur { outline: 4px solid #e74c3c; outline-offset: -4px; }
 .tuile.joueur::after {
@@ -131,9 +159,49 @@ dd { margin: 0; }
     image-rendering: pixelated;
 }
 
+.tuile[role="button"] { cursor: pointer; }
+.tuile.selectionnee { box-shadow: 0 0 0 3px var(--selection); }
+.tuile:focus-visible { outline: 3px solid var(--selection); }
+.tuile .monstre {
+    position: absolute;
+    inset: 0;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+.niveau {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    font-size: 0.7rem;
+}
+
+#combat { margin: 0.5rem 0 0; }
+#combat.victoire { color: var(--succes); }
+#combat.defaite { color: var(--erreur); }
+
+#ouvrir-simulateur { width: 100%; padding: 0.5rem; }
+#simulateur {
+    width: min(26rem, calc(100% - 2rem));
+    border: none;
+    border-radius: 8px;
+    background: var(--panneau);
+    color: var(--texte);
+}
+#simulateur::backdrop { background: rgba(0, 0, 0, 0.5); }
+#simulateur h2 { margin: 0; }
+#simulateur h3 { margin: 0.5rem 0 0; font-size: 1rem; }
+#simulateur form { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
+#simulateur label { display: flex; justify-content: space-between; gap: 1rem; }
+#simulateur input, #simulateur select { width: 12rem; flex-shrink: 0; }
+
 @media (max-width: 600px) {
     .layout { flex-direction: column; }
     aside { width: 100%; }
+    #actions { position: static; margin-top: 0.75rem; }
 }
 
 [hidden] { display: none !important; }

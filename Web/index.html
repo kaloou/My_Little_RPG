@@ -4,13 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Visualisateur de Monde RPG</title>
+    <!-- Avant l'affichage, pour éviter un flash clair en mode sombre. -->
+    <script>document.documentElement.dataset.theme = localStorage.getItem('theme') ?? 'clair';</script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <header>
         <h1>Visualisateur de Monde RPG</h1>
         <p>Explorez le monde généré par votre API</p>
-        <button id="deconnexion" hidden>Déconnexion</button>
+        <div id="actions">
+            <button id="theme">Mode sombre</button>
+            <button id="deconnexion" hidden>Déconnexion</button>
+        </div>
     </header>
 
     <div id="auth" class="layout">
@@ -46,13 +51,17 @@
                     <button data-dx="0" data-dy="1">↓</button>
                 </div>
                 <p class="aide">Ou les flèches du clavier.</p>
-                <p id="erreur-jeu" class="erreur"></p>
+                <p id="combat" role="status"></p>
+                <p id="erreur-jeu" class="erreur" role="alert"></p>
             </section>
 
             <section>
                 <h2>Tuile Sélectionnée</h2>
+                <p id="aide-selection" class="aide">Cliquez sur une tuile pour voir ses détails.</p>
                 <dl id="selection"></dl>
             </section>
+
+            <button id="ouvrir-simulateur">Simulateur de combat</button>
         </aside>
 
         <main>
@@ -60,6 +69,20 @@
             <div id="carte"></div>
         </main>
     </div>
+
+    <dialog id="simulateur">
+        <h2>Simulateur de combat</h2>
+        <dl id="sim-joueur"></dl>
+        <form method="dialog">
+            <label>Monstre visible <select id="sim-monstre"></select></label>
+            <label>Force du monstre <input id="sim-force" type="number" min="0" required></label>
+            <label>Défense du monstre <input id="sim-defense" type="number" min="0" required></label>
+            <label>PV du monstre <input id="sim-pv" type="number" min="1" required></label>
+            <h3>Issues possibles de la prochaine attaque</h3>
+            <dl id="sim-resultat" aria-live="polite"></dl>
+            <button formnovalidate>Fermer</button>
+        </form>
+    </dialog>
 
     <script src="script.js"></script>
 </body>
