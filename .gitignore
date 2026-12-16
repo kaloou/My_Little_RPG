@@ -366,3 +366,4 @@ FodyWeavers.xsd
 /.idea
 .claude/
 .DS_Store
+Api/appsettings.json
