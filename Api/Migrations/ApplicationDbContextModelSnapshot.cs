@@ -84,15 +84,18 @@ namespace MyLittleRPG.Api.Migrations
                         .HasColumnType("longtext");
 
                     b.Property<int>("PointsVie")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<int>("PointsVieMax")
                         .HasColumnType("int");
 
                     b.Property<int>("PositionX")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<int>("PositionY")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<int>("UtilisateurId")

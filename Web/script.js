@@ -1,5 +1,8 @@
 const API = 'http://localhost:5100/api';
 const RAYON = 2; // vision 5x5
+const COORDONNEE_MAX = 49;
+const FACTEUR_MIN = 0.8; // facteur aléatoire des dégâts, comme dans Api/Services/Combat.cs
+const FACTEUR_MAX = 1.25;
 
 const carte = document.getElementById('carte');
 const tuiles = new Map(); // "x,y" -> tuile connue
@@ -10,14 +13,29 @@ let selection = null; // clé "x,y" de la tuile sélectionnée
 let enDeplacement = false;
 
 async function api(chemin, options = {}) {
-	const reponse = await fetch(API + chemin, {
-		...options,
-		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jeton}` },
-	});
-	if (reponse.status === 401 && chemin !== '/auth/login') deconnecter();
-	if (!reponse.ok) throw new Error(await reponse.text());
+	const headers = { 'Content-Type': 'application/json' };
+	if (jeton) headers.Authorization = `Bearer ${jeton}`;
+
+	let reponse;
+	try {
+		reponse = await fetch(API + chemin, { ...options, headers });
+	} catch { throw new Error('Serveur injoignable, réessayez plus tard.'); }
+
+	if (reponse.status === 401 && jeton) {
+		deconnecter();
+		erreurAuth('Votre session est expirée, reconnectez-vous.');
+	}
+	if (!reponse.ok) {
+		const e = new Error(await reponse.text() || `Erreur ${reponse.status}.`);
+		e.statut = reponse.status;
+		throw e;
+	}
 	return reponse.status === 204 ? null : reponse.json();
 }
+
+const dansLeMonde = (x, y) => x >= 0 && y >= 0 && x <= COORDONNEE_MAX && y <= COORDONNEE_MAX;
+
+const estVisible = (t) => Math.abs(t.positionX - perso.positionX) <= RAYON && Math.abs(t.positionY - perso.positionY) <= RAYON;
 
 function memoriser(liste) {
 	for (const t of liste) tuiles.set(`${t.positionX},${t.positionY}`, t);
@@ -62,7 +80,7 @@ function afficherSelection() {
 // Recharge la tuile : un autre joueur a pu blesser ou vaincre son monstre depuis.
 async function chargerTuile(x, y) {
 	try {
-		memoriser([await api(`/Tuile/${x}/${y}`)]);
+		memoriser([await api(`/tuile/${x}/${y}`)]);
 		selection = `${x},${y}`;
 		afficherSelection();
 		dessinerCarte();
@@ -70,10 +88,21 @@ async function chargerTuile(x, y) {
 	} catch (e) { erreur(e.message); }
 }
 
+function creerMonstre(monstre) {
+	const sprite = document.createElement('img');
+	sprite.className = 'monstre';
+	sprite.src = monstre.spriteUrl;
+	sprite.alt = monstre.nom;
+	const niveau = document.createElement('span');
+	niveau.className = 'niveau';
+	niveau.textContent = `Niv. ${monstre.niveau}`;
+	return [sprite, niveau];
+}
+
 function creerCase(x, y) {
 	const div = document.createElement('div');
 	div.className = 'tuile';
-	if (x < 0 || y < 0 || x > 49 || y > 49) {
+	if (!dansLeMonde(x, y)) {
 		div.classList.add('hors');
 		return div;
 	}
@@ -93,16 +122,7 @@ function creerCase(x, y) {
 	img.src = `assets/tiles/${t.imageUrl}`;
 	img.alt = t.type;
 	div.appendChild(img);
-	if (t.monstre) {
-		const sprite = document.createElement('img');
-		sprite.className = 'monstre';
-		sprite.src = t.monstre.spriteUrl;
-		sprite.alt = t.monstre.nom;
-		const niveau = document.createElement('span');
-		niveau.className = 'niveau';
-		niveau.textContent = `Niv. ${t.monstre.niveau}`;
-		div.append(sprite, niveau);
-	}
+	if (t.monstre) div.append(...creerMonstre(t.monstre));
 	div.role = 'button';
 	div.tabIndex = 0;
 	div.onclick = () => chargerTuile(x, y);
@@ -136,6 +156,10 @@ function erreur(message) {
 	document.getElementById('erreur-jeu').textContent = message;
 }
 
+function erreurAuth(message) {
+	document.getElementById('erreur-auth').textContent = message;
+}
+
 function majEtat({ personnage, tuiles: voisines }) {
 	perso = personnage;
 	memoriser(voisines);
@@ -160,10 +184,15 @@ function afficherCombat(combat, nomMonstre) {
 
 async function deplacer(dx, dy) {
 	if (enDeplacement) return; // une touche maintenue ne doit pas lancer plusieurs combats à la fois
-	enDeplacement = true;
 	const x = perso.positionX + dx;
 	const y = perso.positionY + dy;
-	const monstre = tuiles.get(`${x},${y}`)?.monstre;
+	const destination = tuiles.get(`${x},${y}`);
+	// Refus déjà certains : inutile d'appeler l'API, qui revérifie de toute façon.
+	if (!dansLeMonde(x, y)) return erreur('Vous êtes au bord du monde.');
+	if (destination && !destination.traversable) return erreur(`La tuile ${destination.type} n'est pas traversable.`);
+
+	enDeplacement = true;
+	const monstre = destination?.monstre;
 	try {
 		const etat = await api('/personnage/deplacer', { method: 'PUT', body: JSON.stringify({ x, y }) });
 		// Après une défaite, la tuile du monstre n'est plus dans la réponse : on garde ses PV à jour.
@@ -172,17 +201,28 @@ async function deplacer(dx, dy) {
 		afficherCombat(etat.combat, monstre?.nom ?? 'Le monstre');
 	} catch (e) {
 		afficherCombat(null);
+		if (e.statut === 409) await rafraichir().catch(() => {}); // notre copie de la carte est périmée
 		erreur(e.message);
 	} finally { enDeplacement = false; }
 }
 
+async function rafraichir() {
+	majEtat(await api('/personnage/moi'));
+}
+
+function afficherEcran(connecte) {
+	document.getElementById('auth').hidden = connecte;
+	document.getElementById('jeu').hidden = !connecte;
+	document.getElementById('deconnexion').hidden = !connecte;
+}
+
 async function demarrerJeu() {
 	try {
-		majEtat(await api('/personnage/moi'));
-		document.getElementById('auth').hidden = true;
-		document.getElementById('jeu').hidden = false;
-		document.getElementById('deconnexion').hidden = false;
-	} catch { /* jeton invalide : on reste sur l'écran de connexion */ }
+		await rafraichir();
+		afficherEcran(true);
+	} catch (e) {
+		if (e.statut !== 401) erreurAuth(e.message); // 401 : api() a déjà affiché l'expiration
+	}
 }
 
 function deconnecter() {
@@ -192,9 +232,7 @@ function deconnecter() {
 	cases.clear();
 	selection = null;
 	afficherCombat(null);
-	document.getElementById('auth').hidden = false;
-	document.getElementById('jeu').hidden = true;
-	document.getElementById('deconnexion').hidden = true;
+	afficherEcran(false);
 }
 
 for (const [id, route] of [['form-connexion', 'login'], ['form-inscription', 'register']]) {
@@ -207,10 +245,10 @@ for (const [id, route] of [['form-connexion', 'login'], ['form-inscription', 're
 			});
 			jeton = reponse.jeton;
 			localStorage.setItem('jeton', jeton);
-			document.getElementById('erreur-auth').textContent = '';
+			erreurAuth('');
 			await demarrerJeu();
 		} catch (err) {
-			document.getElementById('erreur-auth').textContent = err.message;
+			erreurAuth(err.message);
 		}
 	});
 }
@@ -243,8 +281,9 @@ const degats = (force, defense, facteur) => Math.max(0, Math.round((force - defe
 
 // Parcourt uniformément les facteurs 0,8 à 1,25 des deux combattants et compte chaque issue.
 function simuler(joueur, monstre) {
-	const N = 200;
-	const facteurs = Array.from({ length: N }, (_, i) => 0.8 + ((i + 0.5) / N) * 0.45);
+	const echantillons = 200;
+	const facteurs = Array.from({ length: echantillons }, (_, i) =>
+		FACTEUR_MIN + ((i + 0.5) / echantillons) * (FACTEUR_MAX - FACTEUR_MIN));
 	const issues = { victoire: 0, indecis: 0, defaite: 0 };
 	for (const fj of facteurs) {
 		const gagne = degats(joueur.force, monstre.defense, fj) >= monstre.pv;
@@ -254,12 +293,28 @@ function simuler(joueur, monstre) {
 			else issues.indecis++;
 		}
 	}
-	for (const i in issues) issues[i] /= N * N;
+	for (const i in issues) issues[i] /= echantillons ** 2;
 	return {
 		issues,
-		auMonstre: [0.8, 1.25].map((f) => degats(joueur.force, monstre.defense, f)),
-		auJoueur: [0.8, 1.25].map((f) => degats(monstre.force, joueur.defense, f)),
+		auMonstre: [FACTEUR_MIN, FACTEUR_MAX].map((f) => degats(joueur.force, monstre.defense, f)),
+		auJoueur: [FACTEUR_MIN, FACTEUR_MAX].map((f) => degats(monstre.force, joueur.defense, f)),
 	};
+}
+
+function formaterChance(p) {
+	if (p === 0) return 'Impossible';
+	if (p < 0.01) return 'Moins de 1 %';
+	if (p > 0.99 && p < 1) return 'Plus de 99 %';
+	return `${Math.round(p * 100)} %`;
+}
+
+const formaterPlage = ([min, max]) => (min === max ? `${min}` : `${min} à ${max}`);
+
+// Nombre de coups pour épuiser les PV de la cible, selon la plage de dégâts possible.
+function formaterCoups(pv, [degatsMin, degatsMax]) {
+	if (degatsMax === 0) return 'Jamais';
+	const coupsMin = Math.ceil(pv / degatsMax);
+	return degatsMin === 0 ? `Au moins ${coupsMin}` : formaterPlage([coupsMin, Math.ceil(pv / degatsMin)]);
 }
 
 function afficherSimulation() {
@@ -268,15 +323,10 @@ function afficherSimulation() {
 
 	const [force, defense, pv] = simChamps.map((c) => c.valueAsNumber);
 	const { issues, auMonstre, auJoueur } = simuler(perso, { force, defense, pv });
-	const chance = (p) => (p === 0 ? 'Impossible' : p < 0.01 ? 'Moins de 1 %' : p > 0.99 && p < 1 ? 'Plus de 99 %' : `${Math.round(p * 100)} %`);
-	const plage = ([min, max]) => (min === max ? `${min}` : `${min} à ${max}`);
-	const coups = (pvCible, [min, max]) => (max === 0 ? 'Jamais'
-		: min === 0 ? `Au moins ${Math.ceil(pvCible / max)}`
-			: plage([Math.ceil(pvCible / max), Math.ceil(pvCible / min)]));
 	remplirListe('sim-resultat', {
-		Victoire: chance(issues.victoire), 'Combat indécis': chance(issues.indecis), Défaite: chance(issues.defaite),
-		'Dégâts infligés': plage(auMonstre), 'Dégâts reçus': plage(auJoueur),
-		'Attaques pour le vaincre': coups(pv, auMonstre), 'Attaques avant votre défaite': coups(perso.pointsVie, auJoueur),
+		Victoire: formaterChance(issues.victoire), 'Combat indécis': formaterChance(issues.indecis), Défaite: formaterChance(issues.defaite),
+		'Dégâts infligés': formaterPlage(auMonstre), 'Dégâts reçus': formaterPlage(auJoueur),
+		'Attaques pour le vaincre': formaterCoups(pv, auMonstre), 'Attaques avant votre défaite': formaterCoups(perso.pointsVie, auJoueur),
 	});
 }
 
@@ -288,8 +338,7 @@ function chargerMonstre() {
 
 document.getElementById('ouvrir-simulateur').onclick = () => {
 	remplirListe('sim-joueur', { 'Votre force': perso.force, 'Votre défense': perso.defense, 'Vos PV': perso.pointsVie });
-	const visibles = [...tuiles].filter(([, t]) => t.monstre
-		&& Math.abs(t.positionX - perso.positionX) <= RAYON && Math.abs(t.positionY - perso.positionY) <= RAYON);
+	const visibles = [...tuiles].filter(([, t]) => t.monstre && estVisible(t));
 	simMonstre.replaceChildren(new Option('Saisie manuelle', ''), ...visibles.map(([cle, t]) =>
 		new Option(`${t.monstre.nom}, niv. ${t.monstre.niveau} (${cle})`, cle, false, cle === selection)));
 	chargerMonstre();

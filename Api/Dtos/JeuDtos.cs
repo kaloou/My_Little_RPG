@@ -1,9 +1,12 @@
+using System.ComponentModel.DataAnnotations;
 using MyLittleRPG.Api.Models;
 using MyLittleRPG.Api.Services;
 
 namespace MyLittleRPG.Api.Dtos;
 
-public record DeplacementDto(int X, int Y);
+public record DeplacementDto(
+    [Range(0, Monde.CoordonneeMax, ErrorMessage = Monde.HorsDuMonde)] int X,
+    [Range(0, Monde.CoordonneeMax, ErrorMessage = Monde.HorsDuMonde)] int Y);
 
 public record InstanceMonstreDto(
     int MonstreId, string Nom, string SpriteUrl, string Type1, string? Type2, int Niveau,
@@ -24,12 +27,12 @@ public record TuileDto(
 }
 
 public record PersonnageDto(
-    int PersonnageId, string Nom, int Niveau, int Experience, int ExperienceRequise,
+    string Nom, int Niveau, int Experience, int ExperienceRequise,
     int PointsVie, int PointsVieMax, int Force, int Defense,
     int PositionX, int PositionY, int? DomicileX, int? DomicileY)
 {
     public static PersonnageDto De(Personnage p) => new(
-        p.PersonnageId, p.Nom, p.Niveau, p.Experience, Combat.ExperienceRequise(p.Niveau),
+        p.Nom, p.Niveau, p.Experience, Combat.ExperienceRequise(p.Niveau),
         p.PointsVie, p.PointsVieMax, p.Force, p.Defense,
         p.PositionX, p.PositionY, p.DomicileX, p.DomicileY);
 }

@@ -29,10 +29,10 @@
             <h2>Inscription</h2>
             <input name="email" type="email" placeholder="Courriel" maxlength="45" required>
             <input name="pseudo" placeholder="Pseudo" maxlength="45" required>
-            <input name="motDePasse" type="password" placeholder="Mot de passe (6+)" minlength="6" required>
+            <input name="motDePasse" type="password" placeholder="Mot de passe (6+)" minlength="6" maxlength="128" required>
             <button>Créer mon compte</button>
         </form>
-        <p id="erreur-auth" class="erreur"></p>
+        <p id="erreur-auth" class="erreur" role="alert"></p>
     </div>
 
     <div id="jeu" class="layout" hidden>

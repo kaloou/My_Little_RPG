@@ -10,7 +10,9 @@ public record ResultatCombat(
 // Règles pures, sans base de données. Le simulateur du site web reprend les mêmes formules.
 public static class Combat
 {
-    public static double FacteurAleatoire() => 0.8 + Random.Shared.NextDouble() * 0.45;
+    const double FacteurMin = 0.8, FacteurMax = 1.25;
+
+    public static double FacteurAleatoire() => FacteurMin + Random.Shared.NextDouble() * (FacteurMax - FacteurMin);
 
     public static int Degats(int force, int defense, double facteur) =>
         Math.Max(0, (int)Math.Round((force - defense) * facteur, MidpointRounding.AwayFromZero));

@@ -1,31 +1,42 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using MyLittleRPG.Api.Data;
+using MyLittleRPG.Api.Models;
 
 namespace MyLittleRPG.Api.Services;
 
-// Limite : jetons opaques en mémoire (perdus au redémarrage de l'API), à remplacer par JWT + refresh token à l'étape suivante.
+// shortcut: jetons opaques en mémoire (perdus au redémarrage de l'API), à remplacer par JWT + refresh token quand l'étape le demandera.
 public static class Sessions
 {
-    static readonly ConcurrentDictionary<string, int> jetons = new();
+    public const string ConnexionRequise = "Connexion requise.";
+    static readonly TimeSpan dureeDeVie = TimeSpan.FromHours(4);
+    static readonly MemoryCache jetons = new(new MemoryCacheOptions()); // oublie seul les jetons expirés
 
     public static string Creer(int utilisateurId)
     {
         var jeton = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        jetons[jeton] = utilisateurId;
+        jetons.Set(jeton, utilisateurId, dureeDeVie);
         return jeton;
     }
 
-    static string? Jeton(HttpRequest req)
+    static string? Jeton(HttpRequest requete)
     {
-        var h = req.Headers.Authorization.ToString();
-        return h.StartsWith("Bearer ") ? h[7..] : null;
+        var entete = requete.Headers.Authorization.ToString();
+        return entete.StartsWith("Bearer ") ? entete["Bearer ".Length..] : null;
     }
 
-    public static int? UtilisateurId(HttpRequest req) =>
-        Jeton(req) is { } j && jetons.TryGetValue(j, out var id) ? id : null;
+    public static int? UtilisateurId(HttpRequest requete) =>
+        Jeton(requete) is { } jeton && jetons.TryGetValue(jeton, out int id) ? id : null;
 
-    public static void Supprimer(HttpRequest req)
+    // Le personnage du joueur connecté, ou null (sans toucher à la BD) si le jeton est invalide.
+    public static async Task<Personnage?> Personnage(HttpRequest requete, ApplicationDbContext context) =>
+        UtilisateurId(requete) is { } id
+            ? await context.Personnages.FirstOrDefaultAsync(p => p.UtilisateurId == id)
+            : null;
+
+    public static void Supprimer(HttpRequest requete)
     {
-        if (Jeton(req) is { } j) jetons.TryRemove(j, out _);
+        if (Jeton(requete) is { } jeton) jetons.Remove(jeton);
     }
 }

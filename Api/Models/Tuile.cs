@@ -6,32 +6,22 @@ namespace MyLittleRPG.Api.Models;
 public class Tuile
 {
     public int PositionX { get; set; }
-
     public int PositionY { get; set; }
-
     public TypeTuile Type { get; set; }
-
     public string ImageUrl { get; set; }
-
     public bool Traversable { get; set; }
-
     public int NbVisites { get; set; }
-
     public InstanceMonstre? Monstre { get; set; }
 
-    public Tuile(int x, int y, TypeTuile type)
+    // EF utilise aussi ce constructeur : les paramètres doivent porter le nom des propriétés.
+    public Tuile(int positionX, int positionY, TypeTuile type)
     {
-        PositionX = x;
-        PositionY = y; 
+        PositionX = positionX;
+        PositionY = positionY;
         Type = type;
         (Traversable, ImageUrl) = InfosType(type);
     }
-    
-    public Tuile()
-    {
-        
-    }
-    
+
     static (bool traversable, string imageUrl) InfosType(TypeTuile type) => type switch
     {
         TypeTuile.HERBE     => (true,  "Plains.png"),
